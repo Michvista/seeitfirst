@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono, Caveat } from "next/font/google";
+import Link from "next/link";
+import { Masthead } from "@/components/Masthead";
+import { SessionProvider } from "@/components/Session";
+import type { PiMode } from "@/lib/client/pi-sdk";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display" });
@@ -16,6 +20,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#f5f2ea" };
 
+const mode: PiMode =
+  process.env.PI_MODE === "live" || process.env.PI_MODE === "sandbox" ? process.env.PI_MODE : "practice";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
@@ -26,7 +33,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip-link" href="#main">
           Skip to main content
         </a>
-        {children}
+        <SessionProvider mode={mode}>
+          <Masthead />
+          {children}
+        </SessionProvider>
+        <footer className="footer">
+          <p>
+            See It First tells you what a viewer saw. It cannot tell you who owns a flat, and it
+            never handles rent or deposits.
+          </p>
+          <p>Payments use Pi&apos;s test network. No real Pi moves yet.</p>
+          <p className="footer__links">
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms and safety</Link>
+          </p>
+        </footer>
       </body>
     </html>
   );

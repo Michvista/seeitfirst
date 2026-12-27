@@ -27,6 +27,7 @@ export const DOOR_ROLES = {
   tenant: "Someone living there now",
   nobody: "Nobody: the door was open or the key was left out",
   other: "Someone else",
+  not_seen: "Nobody: I left before going in",
 } as const;
 export type DoorRole = keyof typeof DOOR_ROLES;
 

@@ -116,7 +116,7 @@ export function buildView(input: {
     renter: visit.renter_name,
     viewer: visit.viewer_name,
     arrivedAt: visit.arrived_at?.toISOString() ?? null,
-    advertPhotos: seesAdvert ? input.advertPhotoIds.map(photoUrl) : [],
+    advertPhotos: seesAdvert ? input.advertPhotoIds.map((id) => photoUrl(id)) : [],
     checks: involved
       ? checks.map((c) => ({
           id: c.id,
