@@ -1,11 +1,15 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 type Result = { state: "waiting" | "works" | "failed"; detail: string };
 
 const waiting: Result = { state: "waiting", detail: "Not tried yet" };
+
+const describeDevice = () =>
+  `${navigator.userAgent} | framed: ${window.self !== window.top} | secure: ${window.isSecureContext}`;
+const noChange = () => () => {};
 
 export function CameraTest() {
   const video = useRef<HTMLVideoElement>(null);
@@ -13,14 +17,8 @@ export function CameraTest() {
   const [photo, setPhoto] = useState<Result>(waiting);
   const [preview, setPreview] = useState<string>();
   const [sdk, setSdk] = useState("Loading");
-  const [device, setDevice] = useState("");
+  const device = useSyncExternalStore(noChange, describeDevice, () => "");
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    setDevice(
-      `${navigator.userAgent} | framed: ${window.self !== window.top} | secure: ${window.isSecureContext}`,
-    );
-  }, []);
 
   useEffect(() => () => URL.revokeObjectURL(preview ?? ""), [preview]);
 
