@@ -30,7 +30,7 @@ import {
 const BOOKING_DAYS = 14;
 const MAX_ANSWER_PHOTOS = 10;
 
-const visitColumns = sql`
+const visitColumns = () => sql`
   v.id, v.renter_id, v.viewer_id, r.username as renter_name, w.username as viewer_name, v.area,
   v.address, to_char(v.visit_date, 'YYYY-MM-DD') as visit_date, v.slot, v.questions, v.price,
   v.status, v.arrived_at`;
@@ -38,7 +38,7 @@ const visitColumns = sql`
 async function loadVisit(id: string): Promise<VisitRow> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw notFound();
   const [visit] = await sql<VisitRow[]>`
-    select ${visitColumns} from visits v
+    select ${visitColumns()} from visits v
     join users r on r.id = v.renter_id left join users w on w.id = v.viewer_id
     where v.id = ${id}`;
   if (!visit) throw notFound();
