@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { allowedActions, addDays, canSeeAddress, lagosDate, STATUSES, TRANSITIONS } from "./rules";
+import { allowedActions, addDays, canSeeAddress, isDaylight, lagosDate, slotIsOver, STATUSES, TRANSITIONS } from "./rules";
 
-const base = { checksAsked: 0, checkOpen: false, checkUnanswered: false };
+const base = { checksAsked: 0, checkOpen: false, checkUnanswered: false, slotOver: false };
 
 describe("allowedActions", () => {
   it("lets the renter pay or cancel a new visit, and nobody else", () => {
@@ -34,6 +34,13 @@ describe("allowedActions", () => {
     expect(allowedActions({ ...base, status: "report_ready", role: "renter" })).toContain("dispute");
   });
 
+  it("lets the renter report a no-show only once the time booked has passed", () => {
+    const booked = { ...base, status: "accepted" as const, role: "renter" as const };
+    expect(allowedActions(booked)).not.toContain("no_show");
+    expect(allowedActions({ ...booked, slotOver: true })).toContain("no_show");
+    expect(allowedActions({ ...booked, role: "viewer", slotOver: true })).not.toContain("no_show");
+  });
+
   it("only moves between real statuses", () => {
     for (const rule of Object.values(TRANSITIONS)) {
       expect(STATUSES).toContain(rule.to);
@@ -56,6 +63,21 @@ describe("dates", () => {
   it("uses Lagos time, which is an hour ahead of UTC", () => {
     expect(lagosDate(new Date("2026-12-31T23:30:00Z"))).toBe("2027-01-01");
     expect(lagosDate(new Date("2026-12-31T22:30:00Z"))).toBe("2026-12-31");
+  });
+
+  it("knows when a slot is over in Lagos", () => {
+    const noon = new Date("2026-12-28T11:00:00Z");
+    expect(slotIsOver("2026-12-28", "morning", noon)).toBe(true);
+    expect(slotIsOver("2026-12-28", "midday", noon)).toBe(false);
+    expect(slotIsOver("2026-12-27", "afternoon", noon)).toBe(true);
+    expect(slotIsOver("2026-12-29", "morning", noon)).toBe(false);
+  });
+
+  it("counts 7am to 6pm in Lagos as daylight", () => {
+    expect(isDaylight(new Date("2026-12-28T05:59:00Z"))).toBe(false);
+    expect(isDaylight(new Date("2026-12-28T06:00:00Z"))).toBe(true);
+    expect(isDaylight(new Date("2026-12-28T17:00:00Z"))).toBe(false);
+    expect(isDaylight(new Date("2026-12-27T23:30:00Z"))).toBe(false);
   });
 
   it("adds days across a month end", () => {

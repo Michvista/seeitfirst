@@ -31,6 +31,14 @@ export function Renter({ visit, act, refresh }: { visit: VisitView; act: Act; re
         <section className="panel panel--booked">
           <h2>@{visit.viewer} is going {when(visit.date, visit.slot)}</h2>
           <p>Keep this page open on the day. When they arrive, you can send live checks from here.</p>
+          {visit.actions.includes("no_show") && (
+            <>
+              <p>The time you booked has passed and they have not checked in.</p>
+              <ActionButton className="button button--quiet" run={() => act("no_show")}>
+                They did not come: get {pi(visit.price)} back
+              </ActionButton>
+            </>
+          )}
         </section>
       );
     case "at_flat":
@@ -38,7 +46,8 @@ export function Renter({ visit, act, refresh }: { visit: VisitView; act: Act; re
     case "cancelled":
       return (
         <section className="panel">
-          <h2>This visit was cancelled</h2>
+          <h2>{visit.viewer ? "This visit did not happen" : "This visit was cancelled"}</h2>
+          {visit.viewer && <p>@{visit.viewer} took it but never sent a report.</p>}
           {visit.refund && (
             <p>
               {visit.refund === "completed"
@@ -55,7 +64,7 @@ export function Renter({ visit, act, refresh }: { visit: VisitView; act: Act; re
           {visit.status === "disputed" ? (
             <section className="panel">
               <h2>We are looking at this report</h2>
-              <p>You told us something is wrong with it. We will reply through Pi.</p>
+              <p>A person will read what you told us. Anyone who lied in a report is banned.</p>
             </section>
           ) : (
             <Dispute act={act} />

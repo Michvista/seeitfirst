@@ -256,6 +256,17 @@ a {
   font: 700 1.3rem / 1 var(--font-display), sans-serif;
   letter-spacing: -0.02em;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 24rem) {
+  .masthead {
+    gap: 0.5rem;
+  }
+
+  .masthead__brand {
+    font-size: 1.1rem;
+  }
 }
 
 .mark {
@@ -274,6 +285,7 @@ a {
 .masthead__nav {
   margin-left: auto;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .masthead__nav a {
@@ -754,6 +766,12 @@ textarea {
 .choice input:checked + span {
   border-color: var(--ink);
   background: var(--note);
+}
+
+.choice input:disabled + span {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  cursor: not-allowed;
 }
 
 .choice input:focus-visible + span {

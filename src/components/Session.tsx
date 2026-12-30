@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { loadPiSdk, type PiMode } from "@/lib/client/pi-sdk";
+import { loadPiSdk, type PiMode, type PiSdk } from "@/lib/client/pi-sdk";
 import { PracticeDialog, type PracticeAsk } from "./PracticeDialog";
 
 const STORE = "see-it-first.session";
@@ -68,6 +68,9 @@ export function SessionProvider({ mode, children }: { mode: PiMode; children: Re
   const userRef = useRef<SignedIn | null>(null);
   // Pi may report a payment left half done before we have a session to send it with.
   const leftOver = useRef<string[]>([]);
+  // The saved sign-in survives a reload, but Pi's SDK forgets, and refuses to take a payment
+  // until it has been asked again.
+  const piReady = useRef(false);
 
   const save = useCallback((next: SignedIn | null) => {
     userRef.current = next;
@@ -106,6 +109,26 @@ export function SessionProvider({ mode, children }: { mode: PiMode; children: Re
     [],
   );
 
+  const finishLeftOver = useCallback(async () => {
+    const token = userRef.current?.token;
+    if (!token) return;
+    for (const paymentId of leftOver.current.splice(0)) {
+      await call(token, "/api/pi/incomplete", { body: { paymentId } }).catch(() => {});
+    }
+  }, []);
+
+  const askPi = useCallback(
+    async (sdk: PiSdk) => {
+      const auth = await sdk.authenticate(["username", "payments"], (payment) => {
+        leftOver.current.push(payment.identifier);
+        void finishLeftOver();
+      });
+      piReady.current = true;
+      return auth;
+    },
+    [finishLeftOver],
+  );
+
   const signIn = useCallback(async () => {
     let accessToken: string;
     if (mode === "practice") {
@@ -114,18 +137,12 @@ export function SessionProvider({ mode, children }: { mode: PiMode; children: Re
       if (!name) return;
       accessToken = `practice:${name}`;
     } else {
-      const sdk = await loadPiSdk(mode);
-      const auth = await sdk.authenticate(["username", "payments"], (payment) => {
-        leftOver.current.push(payment.identifier);
-      });
-      accessToken = auth.accessToken;
+      accessToken = (await askPi(await loadPiSdk(mode))).accessToken;
     }
     const session = await call<SignedIn>(null, "/api/session", { body: { accessToken } });
     save({ token: session.token, username: session.username });
-    for (const paymentId of leftOver.current.splice(0)) {
-      await call(session.token, "/api/pi/incomplete", { body: { paymentId } }).catch(() => {});
-    }
-  }, [askName, mode, save]);
+    await finishLeftOver();
+  }, [askName, askPi, finishLeftOver, mode, save]);
 
   const pay = useCallback(
     async (visitId: string, amount: number): Promise<boolean> => {
@@ -149,6 +166,7 @@ export function SessionProvider({ mode, children }: { mode: PiMode; children: Re
         return true;
       }
       const sdk = await loadPiSdk(mode);
+      if (!piReady.current) await askPi(sdk);
       return new Promise<boolean>((resolve, reject) => {
         sdk.createPayment(
           { amount, memo: FEE_MEMO, metadata: { visitId } },
@@ -172,7 +190,7 @@ export function SessionProvider({ mode, children }: { mode: PiMode; children: Re
         );
       });
     },
-    [api, askToPay, mode],
+    [api, askPi, askToPay, mode],
   );
 
   const value = useMemo<Session>(

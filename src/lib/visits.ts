@@ -12,7 +12,9 @@ import {
   MAX_CHECKS,
   TRANSITIONS,
   addDays,
+  isDaylight,
   lagosDate,
+  slotIsOver,
   type Move,
   type Status,
 } from "./rules";
@@ -70,10 +72,16 @@ async function move(user: User, id: string, name: Move, set = sql``): Promise<Vi
   return { ...visit, status: rule.to };
 }
 
-export async function createVisit(user: User, input: NewVisitInput): Promise<string> {
-  const today = lagosDate();
+/** Practice visits are pretend, so they can be tried at any hour. */
+const anyHour = () => config().PI_MODE === "practice";
+
+export async function createVisit(user: User, input: NewVisitInput, now = new Date()): Promise<string> {
+  const today = lagosDate(now);
   if (input.date < today || input.date > addDays(today, BOOKING_DAYS)) {
     throw new AppError(400, `Pick a day in the next ${BOOKING_DAYS} days.`);
+  }
+  if (!anyHour() && slotIsOver(input.date, input.slot, now)) {
+    throw new AppError(400, "That time has already passed today. Pick a later time or another day.");
   }
   const [visit] = await sql<{ id: string }[]>`
     insert into visits (renter_id, area, address, visit_date, slot, questions, price)
@@ -158,13 +166,28 @@ export async function arrive(user: User, id: string) {
   if (visit.visit_date !== lagosDate()) {
     throw new AppError(409, `This visit is booked for ${visit.visit_date}. Check in on that day.`);
   }
+  if (!anyHour() && !isDaylight()) {
+    throw new AppError(409, "Visits happen in daylight only. Check in between 7am and 6pm.");
+  }
   await move(user, id, "arrive", sql`, arrived_at = now()`);
 }
 
 export async function cancelVisit(user: User, id: string) {
-  const before = await loadVisit(id);
   const visit = await move(user, id, "cancel", sql`, ended_at = now(), address = null`);
-  if (before.status === "paid") await queueAppPayment(id, visit.renter_id, "refund", visit.price);
+  // Ask the payment, not the visit we loaded: the fee may have landed a moment before this.
+  const [fee] = await sql`
+    select id from payments where visit_id = ${id} and direction = 'visit_fee' and status = 'completed'`;
+  if (fee) await queueAppPayment(id, visit.renter_id, "refund", visit.price);
+}
+
+/** The viewer never came. The renter gets their Pi back without waiting for the daily job. */
+export async function reportNoShow(user: User, id: string) {
+  const before = await loadVisit(id);
+  if (!slotIsOver(before.visit_date, before.slot)) {
+    throw new AppError(409, "The time booked has not passed yet.");
+  }
+  const visit = await move(user, id, "no_show", sql`, ended_at = now(), address = null`);
+  await queueAppPayment(id, visit.renter_id, "refund", visit.price);
 }
 
 export async function askCheck(user: User, id: string, request: string | undefined) {
@@ -262,14 +285,29 @@ export async function flagVisit(user: User, id: string, reason: string) {
   await sql`insert into flags (visit_id, user_id, reason) values (${id}, ${user.id}, ${reason})`;
 }
 
-/** Paid visits nobody took by their day are cancelled and refunded. */
-export async function expireUntaken(): Promise<number> {
-  const expired = await sql<{ id: string; renter_id: string; price: string }[]>`
-    update visits set status = 'cancelled', ended_at = now(), address = null
-    where status = 'paid' and visit_date < ${lagosDate()}
-    returning id, renter_id, price`;
-  for (const v of expired) await queueAppPayment(v.id, v.renter_id, "refund", v.price);
-  return expired.length;
+/**
+ * Visits that never happened are cancelled, and refunded if they were paid for: nobody took it,
+ * the viewer did not come, or they checked in but sent no report by the end of the next day.
+ */
+export async function expireStale(): Promise<number> {
+  const today = lagosDate();
+  return sql.begin(async (tx) => {
+    const unpaid = await tx`
+      update visits set status = 'cancelled', ended_at = now(), address = null
+      where status = 'posted' and visit_date < ${today}`;
+    // The refund is queued in the same transaction, so a crash cannot leave one without the other.
+    const refunded = await tx`
+      with expired as (
+        update visits set status = 'cancelled', ended_at = now(), address = null
+        where (status in ('paid', 'accepted') and visit_date < ${today})
+          or (status = 'at_flat' and visit_date < ${addDays(today, -1)})
+        returning id, renter_id, price
+      )
+      insert into payments (visit_id, user_id, direction, amount, status)
+      select id, renter_id, 'refund', price, 'pending' from expired
+      on conflict do nothing`;
+    return unpaid.count + refunded.count;
+  });
 }
 
 /** Photos are kept 14 days after a visit ends, then deleted. */

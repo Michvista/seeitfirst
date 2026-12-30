@@ -6,7 +6,7 @@ export default function Terms() {
   return (
     <main id="main" className="page prose">
       <h1>Terms and safety</h1>
-      <p>Last changed 27 December 2026.</p>
+      <p>Last changed 30 December 2026.</p>
 
       <h2>What See It First is</h2>
       <p>
@@ -22,7 +22,7 @@ export default function Terms() {
       <h2>Payments</h2>
       <ul>
         <li>All payments are in Pi, through Pi Browser. While we are on Pi&apos;s test network they use test Pi.</li>
-        <li>The renter pays when booking. If nobody takes the visit by its day, or the renter cancels before anyone does, the renter gets it back.</li>
+        <li>The renter pays when booking. The renter gets it back if nobody takes the visit by its day, if they cancel before anyone does, or if the viewer does not come or sends no report by the end of the next day.</li>
         <li>The viewer is paid once they send a report, including if they left early for safety.</li>
       </ul>
 

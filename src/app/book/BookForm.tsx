@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSession } from "@/components/Session";
-import { MAX_QUESTIONS, SLOTS, addDays, lagosDate, type Slot } from "@/lib/rules";
+import { MAX_QUESTIONS, SLOTS, addDays, lagosDate, slotIsOver, type Slot } from "@/lib/rules";
 
 const SUGGESTIONS = [
   "Does water run from the taps?",
@@ -14,10 +14,18 @@ const SUGGESTIONS = [
   "Is the room the size the advert says?",
 ];
 
+const SLOT_KEYS = Object.keys(SLOTS) as Slot[];
+
 export function BookForm() {
-  const { api } = useSession();
+  const { api, mode } = useSession();
   const router = useRouter();
   const today = lagosDate();
+  // Practice visits can be tried at any hour. Real ones cannot be booked for a time already gone.
+  const gone = (day: string, slot: Slot) => mode !== "practice" && slotIsOver(day, slot);
+  const firstDay = gone(today, "afternoon") ? addDays(today, 1) : today;
+  const firstSlot = (day: string) => SLOT_KEYS.find((slot) => !gone(day, slot)) ?? "morning";
+  const [date, setDate] = useState(firstDay);
+  const [slot, setSlot] = useState<Slot>(() => firstSlot(firstDay));
   const [questions, setQuestions] = useState<string[]>([""]);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -80,17 +88,20 @@ export function BookForm() {
         <legend>When</legend>
         <div className="field">
           <label htmlFor="date">Day</label>
-          <input id="date" name="date" type="date" required defaultValue={today} min={today} max={addDays(today, 14)} />
+          <input id="date" name="date" type="date" required value={date} min={firstDay} max={addDays(today, 14)} onChange={(e) => {
+            setDate(e.target.value);
+            if (gone(e.target.value, slot)) setSlot(firstSlot(e.target.value));
+          }} />
         </div>
         <div className="field" role="radiogroup" aria-labelledby="slot-label">
           <span className="field__label" id="slot-label">
             Time of day
           </span>
           <div className="choices">
-            {(Object.entries(SLOTS) as [Slot, (typeof SLOTS)[Slot]][]).map(([key, slot], i) => (
+            {(Object.entries(SLOTS) as [Slot, (typeof SLOTS)[Slot]][]).map(([key, { label }]) => (
               <label className="choice" key={key}>
-                <input type="radio" name="slot" value={key} required defaultChecked={i === 0} />
-                <span>{slot.label}</span>
+                <input type="radio" name="slot" value={key} required checked={slot === key} disabled={gone(date, key)} onChange={() => setSlot(key)} />
+                <span>{label}</span>
               </label>
             ))}
           </div>

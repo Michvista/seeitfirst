@@ -26,10 +26,10 @@ export function useVisit(id: string) {
   );
 
   const status = visit?.status;
-  const settling = visit?.payout && visit.payout !== "completed";
+  const settling = [visit?.payout, visit?.refund].some((state) => state && state !== "completed");
   useEffect(() => {
     void refresh();
-    if (status === "closed" || status === "cancelled") return;
+    if ((status === "closed" || status === "cancelled") && !settling) return;
     const every = status === "at_flat" || settling ? FAST : SLOW;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void refresh();

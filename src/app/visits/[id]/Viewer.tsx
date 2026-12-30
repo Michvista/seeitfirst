@@ -46,6 +46,13 @@ export function Viewer({ visit, act, refresh }: { visit: VisitView; act: Act; re
       );
     case "at_flat":
       return <AtFlat visit={visit} refresh={refresh} act={act} />;
+    case "cancelled":
+      return (
+        <section className="panel">
+          <h2>This visit did not happen</h2>
+          <p>No report was sent in time, so @{visit.renter} got their Pi back.</p>
+        </section>
+      );
     default:
       return (
         <>

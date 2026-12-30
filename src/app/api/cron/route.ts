@@ -1,6 +1,6 @@
 import { config } from "@/lib/config";
-import { settle, unsettled } from "@/lib/payments";
-import { expireUntaken, purgeOldPhotos } from "@/lib/visits";
+import { recoverFees, settle, unsettled } from "@/lib/payments";
+import { expireStale, purgeOldPhotos } from "@/lib/visits";
 
 export const maxDuration = 300;
 
@@ -10,7 +10,9 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Not allowed", { status: 401 });
   }
-  const expired = await expireUntaken();
+  // Fees first, so a visit someone did pay for is refunded when it expires.
+  await recoverFees();
+  const expired = await expireStale();
   const settled = [];
   for (const id of await unsettled()) settled.push(await settle(id));
   const purged = await purgeOldPhotos();

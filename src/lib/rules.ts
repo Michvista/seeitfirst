@@ -25,6 +25,7 @@ export const TRANSITIONS = {
   release: { by: "viewer", from: ["accepted"], to: "paid" },
   arrive: { by: "viewer", from: ["accepted"], to: "at_flat" },
   report: { by: "viewer", from: ["at_flat"], to: "report_ready" },
+  no_show: { by: "renter", from: ["accepted"], to: "cancelled" },
   close: { by: "viewer", from: ["report_ready"], to: "closed" },
   dispute: { by: "renter", from: ["report_ready", "closed"], to: "disputed" },
 } as const satisfies Record<string, Transition>;
@@ -43,6 +44,8 @@ export type ActionState = {
   checkOpen: boolean;
   /** A check has no photo yet. The viewer may still answer it late, and it is marked late. */
   checkUnanswered: boolean;
+  /** The time booked has passed. */
+  slotOver: boolean;
 };
 
 export type Action = Exclude<Move, "close"> | "ask_check" | "answer_check" | "flag";
@@ -53,10 +56,12 @@ export function allowedActions({
   checksAsked,
   checkOpen,
   checkUnanswered,
+  slotOver,
 }: ActionState): Action[] {
   const actions: Action[] = [];
   for (const [move, rule] of Object.entries(TRANSITIONS) as [Move, Transition][]) {
-    if (move !== "close" && rule.by === role && rule.from.includes(status)) actions.push(move);
+    if (move === "close" || (move === "no_show" && !slotOver)) continue;
+    if (rule.by === role && rule.from.includes(status)) actions.push(move);
   }
   if (status === "at_flat") {
     if (role === "renter" && !checkOpen && checksAsked < MAX_CHECKS) actions.push("ask_check");
@@ -82,6 +87,24 @@ export type Slot = keyof typeof SLOTS;
 /** Today's date in Lagos as YYYY-MM-DD. Visits are booked and checked in Lagos time. */
 export function lagosDate(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(now);
+}
+
+const lagosHour = (now: Date) =>
+  Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", hourCycle: "h23" }).format(now),
+  );
+
+/** True once the time booked has passed, in Lagos. */
+export function slotIsOver(date: string, slot: Slot, now = new Date()): boolean {
+  const today = lagosDate(now);
+  return date < today || (date === today && lagosHour(now) >= SLOTS[slot].end);
+}
+
+export const DAYLIGHT = { from: 7, to: 18 };
+
+export function isDaylight(now = new Date()): boolean {
+  const hour = lagosHour(now);
+  return hour >= DAYLIGHT.from && hour < DAYLIGHT.to;
 }
 
 export function addDays(date: string, days: number): string {

@@ -35,8 +35,8 @@ export default function Home() {
             could be from last year, or from another flat.
           </p>
           <p className="why__point">
-            So you pick a number. Your viewer writes it on paper and photographs it in the room, in{" "}
-            {CHECK_MINUTES} minutes. Nobody can prepare that in advance.
+            So we pick a random number when you ask. Your viewer writes it on paper and photographs
+            it in the room, in {CHECK_MINUTES} minutes. Nobody can prepare that in advance.
           </p>
         </div>
       </section>

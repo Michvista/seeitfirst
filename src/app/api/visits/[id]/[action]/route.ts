@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { AppError } from "@/lib/errors";
 import { acceptInput, checkInput, reasonInput, reportInput } from "@/lib/input";
-import { settle, unsettled } from "@/lib/payments";
+import { catchUp } from "@/lib/payments";
 import { withUser } from "@/lib/route";
 import type { User } from "@/lib/auth";
 import {
@@ -12,15 +12,13 @@ import {
   disputeVisit,
   flagVisit,
   releaseVisit,
+  reportNoShow,
   submitReport,
 } from "@/lib/visits";
 
 export const maxDuration = 60;
 
-const settleSoon = (id: string) =>
-  after(async () => {
-    for (const paymentId of await unsettled(id)) await settle(paymentId);
-  });
+const settleSoon = (id: string) => after(() => catchUp(id));
 
 const actions: Record<string, (user: User, id: string, body: unknown) => Promise<void>> = {
   accept: async (user, id, body) => {
@@ -32,6 +30,10 @@ const actions: Record<string, (user: User, id: string, body: unknown) => Promise
   check: (user, id, body) => askCheck(user, id, checkInput.parse(body).request),
   cancel: async (user, id) => {
     await cancelVisit(user, id);
+    settleSoon(id);
+  },
+  no_show: async (user, id) => {
+    await reportNoShow(user, id);
     settleSoon(id);
   },
   report: async (user, id, body) => {

@@ -5,8 +5,8 @@ import { sql } from "./db";
 import { usePiForTests } from "./pi";
 import { PRACTICE_TOKEN, practicePaymentId, practicePlatform } from "./pi/practice";
 import type { PaymentDTO, PiChain, PiPlatform } from "./pi/types";
-import { approveFee, completeFee, settle, unsettled } from "./payments";
-import { lagosDate } from "./rules";
+import { approveFee, completeFee, catchUp, recoverFees, settle, unsettled } from "./payments";
+import { addDays, lagosDate } from "./rules";
 import {
   acceptVisit,
   addPhoto,
@@ -15,8 +15,10 @@ import {
   askCheck,
   cancelVisit,
   createVisit,
+  expireStale,
   getVisit,
   listVisits,
+  reportNoShow,
   submitReport,
 } from "./visits";
 
@@ -56,7 +58,12 @@ function fakePi() {
       return `tx-${p.identifier.slice(-8)}`;
     },
   };
-  return { platform, chain, sent, failCompleteOnce: () => (failNextComplete = true) };
+  /** The renter signed in Pi Browser, but our server never heard about it. */
+  const signedOnly = async (id: string) => {
+    const payment = await practicePlatform.getPayment(id);
+    payments.set(id, { ...payment, transaction: { txid: "renter-tx", verified: true, _link: "" } });
+  };
+  return { platform, chain, sent, signedOnly, failCompleteOnce: () => (failNextComplete = true) };
 }
 
 const feeId = (user: User, visitId: string, amount = 2) =>
@@ -189,6 +196,74 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a visit from booking to payout"
     const view = await getVisit(renter, id);
     expect(view).toMatchObject({ status: "cancelled", refund: "completed", address: null });
     await expect(acceptVisit(viewer, id)).rejects.toThrow();
+  });
+
+  it("refunds the renter when the viewer does not come", async () => {
+    const id = await paidVisit(renter);
+    await acceptVisit(viewer, id);
+    await sql`update visits set visit_date = visit_date + 1`;
+    await expect(reportNoShow(renter, id)).rejects.toThrow("not passed");
+    await sql`update visits set visit_date = visit_date - 2`;
+    await expect(reportNoShow(viewer, id)).rejects.toThrow("Only the person");
+    await reportNoShow(renter, id);
+    await catchUp(id);
+    expect(await getVisit(renter, id)).toMatchObject({ status: "cancelled", refund: "completed", address: null });
+    expect((await getVisit(viewer, id)).payout).toBeNull();
+    expect(pi.sent).toHaveLength(1);
+  });
+
+  it("cleans up visits that never happened, and refunds only the paid ones", async () => {
+    const unpaid = await newVisit(renter);
+    const untaken = await paidVisit(renter);
+    const noShow = await paidVisit(renter);
+    await acceptVisit(viewer, noShow);
+    const noReport = await paidVisit(renter);
+    await acceptVisit(viewer, noReport);
+    await arrive(viewer, noReport);
+    expect(await expireStale()).toBe(0);
+
+    // The next morning the viewer at the flat still has time to send a report.
+    await sql`update visits set visit_date = ${addDays(lagosDate(), -1)}`;
+    expect(await expireStale()).toBe(3);
+    expect((await getVisit(viewer, noReport)).status).toBe("at_flat");
+
+    await sql`update visits set visit_date = ${addDays(lagosDate(), -2)}`;
+    expect(await expireStale()).toBe(1);
+    expect(await expireStale()).toBe(0);
+    for (const p of await unsettled()) await settle(p);
+    for (const id of [untaken, noShow, noReport]) {
+      expect(await getVisit(renter, id)).toMatchObject({ status: "cancelled", refund: "completed", address: null });
+    }
+    expect(await getVisit(renter, unpaid)).toMatchObject({ status: "cancelled", refund: null, address: null });
+    expect(pi.sent).toHaveLength(3);
+  });
+
+  it("finds a fee the renter signed when the app closed before we heard", async () => {
+    const id = await newVisit(renter);
+    await approveFee(renter, feeId(renter, id));
+    await pi.signedOnly(feeId(renter, id));
+    await sql`update payments set updated_at = now() - interval '2 minutes'`;
+    await recoverFees();
+    expect((await getVisit(renter, id)).status).toBe("paid");
+  });
+
+  it("does not open a visit for a payment the renter never signed", async () => {
+    const id = await newVisit(renter);
+    await approveFee(renter, feeId(renter, id));
+    await sql`update payments set updated_at = now() - interval '2 minutes'`;
+    await recoverFees();
+    expect((await getVisit(renter, id)).status).toBe("posted");
+  });
+
+  it("refunds once when the visit was cancelled while the renter was signing", async () => {
+    const id = await newVisit(renter);
+    await approveFee(renter, feeId(renter, id));
+    await cancelVisit(renter, id);
+    await completeFee(renter, feeId(renter, id), "renter-tx");
+    await completeFee(renter, feeId(renter, id), "renter-tx");
+    await catchUp(id);
+    expect(await getVisit(renter, id)).toMatchObject({ status: "cancelled", refund: "completed" });
+    expect(pi.sent).toHaveLength(1);
   });
 
   it("keeps a visit private from people not on it once it is taken", async () => {

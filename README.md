@@ -24,6 +24,7 @@ What helps is a person who does not work for the agent, standing in the room now
    advert, and notes water, power, noise and the road. The report says what was seen, never that a
    place is "safe".
 5. **Paid.** The viewer is paid for going, whatever they find, even if they leave early for safety.
+   If nobody takes the visit, or the viewer never comes, the renter gets their Pi back.
 
 ## Design
 
@@ -35,6 +36,8 @@ What helps is a person who does not work for the agent, standing in the room now
   the payer, visit and amount with Pi before approving, and marks a visit paid only when Pi accepts
   completion. Payouts and refunds are app-to-user payments, sent from the app wallet on Pi's test
   network (the only network Pi allows them on).
+- **Fees cannot get lost.** If the renter signs and their phone dies, the server asks Pi what
+  happened and opens the visit. If the visit was cancelled in the meantime, it refunds the fee.
 - **Payouts cannot pay twice.** Each step of a payout is saved before the next. A retry first asks
   Pi, then the chain, whether the Pi was already sent. Only one worker may hold a payout at a time.
   Stuck payouts are retried when the visit is opened and by a daily job.
@@ -52,6 +55,11 @@ npm install
 npm run db:migrate
 npm run dev                   # practice mode: open two browsers, one renter and one viewer
 ```
+
+Practice mode ignores the daylight rule, so you can try a visit at any hour.
+
+Problem reports: `npm run moderate` lists them, and `npm run moderate ban <username>` stops someone
+taking visits.
 
 Checks: `npm run lint`, `npm run typecheck`, `npm test`. Set `TEST_DATABASE_URL` to an empty
 Postgres database to run the service tests too.

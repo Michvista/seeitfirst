@@ -2,7 +2,7 @@
 
 import { isLate } from "./checks";
 import type { DoorRole, ReportInput } from "./input";
-import { allowedActions, canSeeAddress, type Action, type Role, type Slot, type Status } from "./rules";
+import { allowedActions, canSeeAddress, slotIsOver, type Action, type Role, type Slot, type Status } from "./rules";
 
 export type VisitRow = {
   id: string;
@@ -155,6 +155,7 @@ export function buildView(input: {
       checksAsked: checks.length,
       checkOpen,
       checkUnanswered: checks.some((c) => !c.answered_at),
+      slotOver: slotIsOver(visit.visit_date, visit.slot, now),
     }),
   };
 }

@@ -28,7 +28,7 @@ export function Masthead() {
           </Link>
         ) : ready ? (
           <button className="link-button" type="button" onClick={() => signIn().catch(() => {})}>
-            Sign in with Pi
+            Sign in
           </button>
         ) : null}
       </nav>

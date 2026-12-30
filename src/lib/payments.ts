@@ -2,6 +2,7 @@ import "server-only";
 import type { User } from "./auth";
 import { sql } from "./db";
 import { AppError } from "./errors";
+import { lagosDate } from "./rules";
 import { pi } from "./pi";
 import { PiApiError, type PaymentDTO } from "./pi/types";
 
@@ -9,14 +10,16 @@ export const FEE_MEMO = "See It First visit";
 
 // The renter pays the visit fee to the app, through Pi Browser (user to app).
 
+type Fee = { payment: PaymentDTO; visitId: string };
+
 async function feeFor(user: User, paymentId: string) {
   const payment = await pi().platform.getPayment(paymentId);
   const visitId = typeof payment.metadata?.visitId === "string" ? payment.metadata.visitId : null;
   if (payment.direction !== "user_to_app" || payment.user_uid !== user.piUid || !visitId) {
     throw new AppError(403, "This payment is not yours.");
   }
-  const [visit] = await sql<{ id: string; renter_id: string; price: string; status: string }[]>`
-    select id, renter_id, price, status from visits where id = ${visitId}`;
+  const [visit] = await sql<{ id: string; renter_id: string; price: string; status: string; date: string }[]>`
+    select id, renter_id, price, status, to_char(visit_date, 'YYYY-MM-DD') as date from visits where id = ${visitId}`;
   if (!visit || visit.renter_id !== user.id) throw new AppError(403, "This payment is not yours.");
   if (Number(payment.amount) !== Number(visit.price)) {
     throw new AppError(400, "The amount does not match the visit price.");
@@ -27,7 +30,9 @@ async function feeFor(user: User, paymentId: string) {
 /** Pi asks us to approve before the renter can sign. Check everything first. */
 export async function approveFee(user: User, paymentId: string): Promise<void> {
   const { payment, visit } = await feeFor(user, paymentId);
+  if (visit.status === "cancelled") throw new AppError(409, "This visit was cancelled.");
   if (visit.status !== "posted") throw new AppError(409, "This visit is already paid for.");
+  if (visit.date < lagosDate()) throw new AppError(409, "This visit's day has passed. Book a new one.");
   await sql.begin(async (tx) => {
     // An earlier attempt the renter walked away from gives way to this one.
     await tx`
@@ -43,29 +48,72 @@ export async function approveFee(user: User, paymentId: string): Promise<void> {
 }
 
 /** The renter signed. Only Pi's servers saying "complete" makes the visit paid. */
-export async function completeFee(user: User, paymentId: string, txid: string): Promise<void> {
-  const { visit } = await feeFor(user, paymentId);
-  const completed = await pi().platform.complete(paymentId, txid);
+export async function completeFee(user: User, paymentId: string, txid: string): Promise<string> {
+  const { payment, visit } = await feeFor(user, paymentId);
+  await finishFee({ payment, visitId: visit.id }, txid);
+  return visit.id;
+}
+
+/** Safe to run again: a payment Pi already completed only has its result saved. */
+async function finishFee({ payment, visitId }: Fee, txid: string): Promise<void> {
+  const completed = payment.status.developer_completed
+    ? payment
+    : await pi().platform.complete(payment.identifier, txid);
   if (!completed.status.developer_completed) {
     throw new AppError(502, "Pi has not confirmed the payment yet. Try again in a minute.");
   }
   await sql.begin(async (tx) => {
     await tx`
       update payments set status = 'completed', txid = ${txid}, updated_at = now()
-      where pi_payment_id = ${paymentId}`;
-    await tx`
+      where pi_payment_id = ${payment.identifier}`;
+    const [paid] = await tx`
       update visits set status = 'paid', paid_at = now()
-      where id = ${visit.id} and status = 'posted'`;
+      where id = ${visitId} and status = 'posted'
+      returning id`;
+    // The visit was cancelled while the renter was signing, so the Pi goes back.
+    if (!paid) {
+      await tx`
+        insert into payments (visit_id, user_id, direction, amount, status)
+        select id, renter_id, 'refund', price, 'pending' from visits
+        where id = ${visitId} and status = 'cancelled'
+        on conflict do nothing`;
+    }
   });
 }
 
 /** Pi found a payment the renter signed but we never completed, e.g. the app closed. */
-export async function resumeFee(user: User, paymentId: string): Promise<void> {
-  const payment = await pi().platform.getPayment(paymentId);
-  if (payment.status.developer_completed) return;
+export async function resumeFee(user: User, paymentId: string): Promise<string> {
+  const { payment, visit } = await feeFor(user, paymentId);
   const txid = payment.transaction?.txid;
   if (!txid) throw new AppError(409, "That payment was never sent, so there is nothing to finish.");
-  await completeFee(user, paymentId, txid);
+  await finishFee({ payment, visitId: visit.id }, txid);
+  return visit.id;
+}
+
+/**
+ * Fees we approved but never saw finish. Pi knows whether the renter signed, so ask it. This
+ * catches a renter whose phone died after signing, and a crash between Pi's answer and ours.
+ */
+export async function recoverFees(visitId?: string): Promise<void> {
+  const rows = await sql<{ visit_id: string; pi_payment_id: string }[]>`
+    update payments set updated_at = now()
+    where id in (
+      select id from payments
+      where direction = 'visit_fee' and status = 'approved'
+        and updated_at < now() - interval '1 minute' and created_at > now() - interval '30 days'
+        ${visitId ? sql`and visit_id = ${visitId}` : sql``}
+      order by updated_at limit 20)
+    returning visit_id, pi_payment_id`;
+  for (const row of rows) {
+    try {
+      const payment = await pi().platform.getPayment(row.pi_payment_id);
+      if (payment.transaction?.txid) {
+        await finishFee({ payment, visitId: row.visit_id }, payment.transaction.txid);
+      }
+    } catch (error) {
+      console.error(`Fee ${row.pi_payment_id} could not be checked`, error);
+    }
+  }
 }
 
 // The app pays viewers and refunds renters (app to user). Pi allows this on its test network.
@@ -154,6 +202,12 @@ export async function settle(paymentRowId: string): Promise<"completed" | "faile
       where id = ${row.id}`;
     return "failed";
   }
+}
+
+/** Finishes whatever is owed for a visit: a fee that stopped part way, then a payout or refund. */
+export async function catchUp(visitId: string): Promise<void> {
+  await recoverFees(visitId);
+  for (const id of await unsettled(visitId)) await settle(id);
 }
 
 /** App payments that stopped part way and nobody is working on now. */
