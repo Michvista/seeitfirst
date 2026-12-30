@@ -12,10 +12,18 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 // The number written on paper in a live check.
 const hand = Caveat({ subsets: ["latin"], weight: "700", variable: "--font-hand" });
 
+const description =
+  "Before you pay for a room in another city, a student who lives nearby visits and shows it to you live.";
+
+// PiNet and chat apps read these tags to preview the app. The pictures are the image files next
+// to this one: icon, apple-icon and opengraph-image.
 export const metadata: Metadata = {
+  metadataBase: new URL("https://seeitfirst-app.vercel.app"),
   title: { default: "See It First", template: "%s | See It First" },
-  description:
-    "Before you pay for a room in another city, a student who lives nearby visits and shows it to you live.",
+  description,
+  applicationName: "See It First",
+  openGraph: { type: "website", siteName: "See It First", title: "See It First", description },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { themeColor: "#f5f2ea" };
