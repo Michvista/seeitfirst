@@ -26,7 +26,7 @@ export default async function SharedReport({ params }: { params: Promise<{ token
         </p>
       </div>
       <Report visit={shared} mine={false} />
-      <p>
+      <p className="shared__more">
         <Link href="/">What is See It First?</Link>
       </p>
     </main>

@@ -1261,6 +1261,11 @@ textarea {
 .shared__head {
   display: grid;
   gap: 0.6rem;
+  margin-bottom: 1.5rem;
+}
+
+.shared__more {
+  margin-top: 1.5rem;
 }
 
 .report__limit {
