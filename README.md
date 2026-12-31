@@ -62,7 +62,8 @@ Problem reports: `npm run moderate` lists them, and `npm run moderate ban <usern
 taking visits.
 
 Checks: `npm run lint`, `npm run typecheck`, `npm test`. Set `TEST_DATABASE_URL` to an empty
-Postgres database to run the service tests too.
+Postgres database to run the service tests too. With it set, `npm run build && npm run e2e` takes a
+visit from booking to payout in real browsers, in practice mode. It needs Playwright.
 
 ## Stack
 

@@ -20,6 +20,10 @@ export function errorResponse(error: unknown): Response {
     const issue = error.issues[0];
     return Response.json({ error: issue?.message ?? "Check the form and try again." }, { status: 400 });
   }
+  // The request was not JSON.
+  if (error instanceof SyntaxError) {
+    return Response.json({ error: "Check the form and try again." }, { status: 400 });
+  }
   // Postgres says this when an id in the address is not an id at all.
   if (error instanceof Error && "code" in error && error.code === "22P02") {
     return Response.json({ error: "We could not find that." }, { status: 404 });

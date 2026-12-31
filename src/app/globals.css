@@ -261,7 +261,8 @@ a {
 
 @media (max-width: 24rem) {
   .masthead {
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
   }
 
   .masthead__brand {
@@ -371,7 +372,8 @@ a {
 .scene {
   position: relative;
   justify-self: center;
-  width: min(100%, 22rem);
+  /* Room for the phone to lean without making a small screen scroll sideways. */
+  width: min(100% - 1.5rem, 22rem);
   padding-bottom: 3.5rem;
 }
 
