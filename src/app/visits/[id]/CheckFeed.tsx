@@ -30,6 +30,8 @@ export function CheckFeed({ checks }: { checks: Check[] }) {
                 {c.late && <span className="check__late"> · after the 3 minutes</span>}
               </figcaption>
             </figure>
+          ) : c.answeredAt ? (
+            <p className="check__gone">{took(c)}. The photo was deleted 14 days after the visit.</p>
           ) : (
             <div className="check__wait">
               <Countdown until={c.dueAt} />

@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <main id="main" className="page prose">
       <h1>Privacy</h1>
-      <p>Last changed 30 December 2026.</p>
+      <p>Last changed 31 December 2026.</p>
 
       <h2>What we keep</h2>
       <ul>
@@ -33,7 +33,10 @@ export default function Privacy() {
         <li>Anyone signed in sees a paid visit&apos;s area, day, questions, price
           and the renter&apos;s Pi username.</li>
         <li>Only the viewer who takes a visit sees the exact address, and only until they finish.</li>
-        <li>Only the renter and the viewer see the photos and the report.</li>
+        <li>
+          Only the renter and the viewer see the photos and the report, unless the renter makes a link
+          to it. Anyone with that link can read the report for 7 days, without the address or usernames.
+        </li>
       </ul>
       <p>We do not sell or share your information, and we do not show ads.</p>
 

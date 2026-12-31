@@ -89,6 +89,8 @@ export function buildView(input: {
   userId: string;
   checks: CheckRow[];
   advertPhotoIds: string[];
+  /** Every photo there still is. They are deleted 14 days after a visit, and the report stays. */
+  photoIds: Set<string>;
   report: ReportRow | null;
   payments: { direction: string; status: PaymentState }[];
   photoUrl: (id: string) => string;
@@ -138,7 +140,7 @@ export function buildView(input: {
               return {
                 question,
                 text: answer?.text ?? "",
-                photo: answer?.photoId ? photoUrl(answer.photoId) : null,
+                photo: answer?.photoId && input.photoIds.has(answer.photoId) ? photoUrl(answer.photoId) : null,
               };
             }),
             notes: report.notes,

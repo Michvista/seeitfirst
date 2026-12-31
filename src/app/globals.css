@@ -1253,6 +1253,16 @@ textarea {
   font-weight: 600;
 }
 
+.check__gone {
+  color: var(--ink-soft);
+  font-size: var(--small);
+}
+
+.shared__head {
+  display: grid;
+  gap: 0.6rem;
+}
+
 .report__limit {
   padding-top: 1rem;
   border-top: 1px solid var(--line);

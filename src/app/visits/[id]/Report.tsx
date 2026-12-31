@@ -10,7 +10,13 @@ const MATCH = {
 } as const;
 
 /** What the viewer saw. It says what was seen, never that a place is safe. */
-export function Report({ visit }: { visit: VisitView }) {
+export function Report({
+  visit,
+  mine = true,
+}: {
+  visit: Pick<VisitView, "report" | "viewer" | "checks">;
+  mine?: boolean;
+}) {
   const report = visit.report;
   if (!report) return null;
   const match = MATCH[report.sameAsAdvert];
@@ -24,7 +30,7 @@ export function Report({ visit }: { visit: VisitView }) {
       </header>
 
       <section>
-        <h3>Your questions</h3>
+        <h3>{mine ? "Your questions" : "What they asked"}</h3>
         <ol className="answers">
           {report.answers.map((a, i) => (
             <li key={i} className="answer">

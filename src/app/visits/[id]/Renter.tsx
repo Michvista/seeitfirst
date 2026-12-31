@@ -67,7 +67,10 @@ export function Renter({ visit, act, refresh }: { visit: VisitView; act: Act; re
               <p>A person will read what you told us. Anyone who lied in a report is banned.</p>
             </section>
           ) : (
-            <Dispute act={act} />
+            <>
+              <Share id={visit.id} area={visit.area} />
+              <Dispute act={act} />
+            </>
           )}
         </>
       );
@@ -184,6 +187,44 @@ function LiveRoom({ visit, act }: { visit: VisitView; act: Act }) {
       </section>
       <CheckFeed checks={visit.checks} />
     </>
+  );
+}
+
+function Share({ id, area }: { id: string; area: string }) {
+  const { api } = useSession();
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <section className="panel">
+      <h2>Show someone you trust</h2>
+      <p>
+        Anyone with this link can read the report and see its photos for 7 days. It leaves out the
+        address and both usernames. You can&apos;t take a link back.
+      </p>
+      <ActionButton
+        className="button button--quiet"
+        run={async () => {
+          const { path } = await api<{ path: string }>(`/api/visits/${id}/share`, { body: {} });
+          const url = new URL(path, window.location.href).href;
+          setLink(url);
+          try {
+            if (navigator.share) await navigator.share({ title: `A flat in ${area}`, url });
+            else {
+              await navigator.clipboard.writeText(url);
+              setNote("Copied. Paste it into a message.");
+            }
+          } catch {
+            setNote("Copy the link below.");
+          }
+        }}
+      >
+        Get a link
+      </ActionButton>
+      {link && (
+        <input className="share__link" readOnly value={link} aria-label="Report link" onFocus={(e) => e.target.select()} />
+      )}
+      <p role="status">{note}</p>
+    </section>
   );
 }
 

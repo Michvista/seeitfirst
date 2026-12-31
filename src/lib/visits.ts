@@ -7,6 +7,7 @@ import { AppError, notFound } from "./errors";
 import type { NewVisitInput, ReportInput } from "./input";
 import { queueAppPayment } from "./payments";
 import { photoUrl, readJpeg } from "./photos";
+import { readShareToken, shareToken } from "./share";
 import {
   MAX_ADVERT_PHOTOS,
   MAX_CHECKS,
@@ -29,6 +30,8 @@ import {
   type VisitView,
 } from "./view";
 
+/** A report that is being looked into may be wrong, so it stops being shown to others. */
+const SHAREABLE: Status[] = ["report_ready", "closed"];
 const BOOKING_DAYS = 14;
 const MAX_ANSWER_PHOTOS = 10;
 
@@ -91,14 +94,14 @@ export async function createVisit(user: User, input: NewVisitInput, now = new Da
   return visit.id;
 }
 
-export async function getVisit(user: User, id: string): Promise<VisitView> {
+export async function getVisit(user: Pick<User, "id">, id: string): Promise<VisitView> {
   const visit = await loadVisit(id);
   const role = roleOf(visit, user.id);
   if (role === "other" && visit.status !== "paid") throw notFound();
   const [checks, photos, [report], payments] = await Promise.all([
     sql<CheckRow[]>`select * from checks where visit_id = ${id} order by issued_at`,
-    sql<{ id: string }[]>`
-      select id from photos where visit_id = ${id} and kind = 'advert' order by created_at`,
+    sql<{ id: string; kind: string }[]>`
+      select id, kind from photos where visit_id = ${id} order by created_at`,
     sql<ReportRow[]>`select * from reports where visit_id = ${id}`,
     sql<{ direction: string; status: PaymentState }[]>`
       select direction, status from payments where visit_id = ${id}`,
@@ -107,12 +110,31 @@ export async function getVisit(user: User, id: string): Promise<VisitView> {
     visit,
     userId: user.id,
     checks,
-    advertPhotoIds: photos.map((p) => p.id),
+    advertPhotoIds: photos.filter((p) => p.kind === "advert").map((p) => p.id),
+    photoIds: new Set(photos.map((p) => p.id)),
     report: report ?? null,
     payments,
     photoUrl,
     now: new Date(),
   });
+}
+
+/** Only the renter can share a report, because it is their visit. */
+export async function shareReport(user: User, id: string): Promise<string> {
+  const visit = await loadVisit(id);
+  if (roleOf(visit, user.id) !== "renter") throw new AppError(403, "Only the person who booked this visit can share it.");
+  if (!SHAREABLE.includes(visit.status)) throw wrongState(visit.status);
+  return shareToken(id);
+}
+
+/** What a link shows: where, when and the report. Never the address or anyone's username. */
+export async function sharedReport(token: string) {
+  const id = readShareToken(token);
+  if (!id) return null;
+  const visit = await loadVisit(id).catch(() => null);
+  if (!visit || !SHAREABLE.includes(visit.status)) return null;
+  const { area, date, slot, report, checks } = await getVisit({ id: visit.renter_id }, id);
+  return report && { area, date, slot, report, checks, viewer: null };
 }
 
 export async function listVisits(user: User): Promise<{ mine: VisitSummary[]; open: VisitSummary[] }> {

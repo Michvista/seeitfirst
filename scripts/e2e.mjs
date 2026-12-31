@@ -124,10 +124,23 @@ try {
   await tolu.getByText("A generator next door").waitFor();
   await slim(tolu, "Report");
   await shot(tolu, "sif-report");
+  await tolu.getByRole("button", { name: "Get a link" }).click();
+  const shared = await tolu.getByLabel("Report link").inputValue();
+  const mum = await (await browser.newContext({ viewport: { width: 360, height: 780 } })).newPage();
+  await mum.goto(shared);
+  await mum.getByText("The bathroom tap was dry", { exact: false }).waitFor();
+  const all = await mum.content();
+  for (const secret of ["14 Example Street", "@tolu", "@chidi"]) assert.ok(!all.includes(secret), `the shared report hides ${secret}`);
+  assert.ok(await mum.locator(".check__photo img").evaluate((img) => img.decode().then(() => img.naturalWidth)) > 300);
+  await slim(mum, "Shared report");
+  await shot(mum, "sif-shared");
+  step("someone with the link reads the report, without the address or names");
   await tolu.getByRole("button", { name: "Something in this report is wrong" }).click();
   await tolu.locator("#dispute").fill("The photo is not the wardrobe.");
   await tolu.getByRole("button", { name: "Send to See It First" }).click();
   await tolu.getByRole("heading", { name: "We are looking at this report" }).waitFor();
+  await mum.reload();
+  await mum.getByRole("heading", { name: "This link has stopped working" }).waitFor();
   step("reported, paid the viewer, and the renter disputed it");
 
   await book(`${area} B`);

@@ -23,6 +23,7 @@ const view = (userId: string, overrides: Partial<VisitRow> = {}) =>
     userId,
     checks: [],
     advertPhotoIds: ["p1", "p2"],
+    photoIds: new Set(["p1", "p2"]),
     report: null,
     payments: [{ direction: "payout", status: "pending" }],
     photoUrl: (id) => `/photo/${id}`,
@@ -37,6 +38,7 @@ describe("buildView", () => {
       userId: "renter",
       checks: [],
       advertPhotoIds: ["p1", "p2"],
+      photoIds: new Set(["p1", "p2"]),
       report: null,
       payments: [],
       photoUrl: (...args: unknown[]) => {
@@ -62,5 +64,28 @@ describe("buildView", () => {
   it("tells only the renter about refunds", () => {
     expect(view("renter").refund).toBeNull();
     expect(view("viewer").payout).toBe("pending");
+  });
+
+  it("keeps the words of a report when its photos have been deleted", () => {
+    const report = {
+      same_as_advert: "yes" as const,
+      answers: [{ text: "Dry tap", photoId: "gone" }, { text: "By the door", photoId: "kept" }],
+      notes: { water: "", power: "", noise: "", road: "" },
+      door_opened_by: "nobody" as const,
+      left_early: false,
+      created_at: new Date(),
+    };
+    const { report: seen } = buildView({
+      visit: { ...visit, status: "closed" },
+      userId: "renter",
+      checks: [],
+      advertPhotoIds: [],
+      photoIds: new Set(["kept"]),
+      report,
+      payments: [],
+      photoUrl: (id) => `/photo/${id}`,
+      now: new Date(),
+    });
+    expect(seen?.answers.map((a) => [a.text, a.photo])).toEqual([["Dry tap", null], ["By the door", "/photo/kept"]]);
   });
 });

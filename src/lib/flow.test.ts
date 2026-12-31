@@ -15,13 +15,23 @@ import {
   askCheck,
   cancelVisit,
   createVisit,
+  disputeVisit,
   expireStale,
   getVisit,
   listVisits,
   reportNoShow,
+  shareReport,
+  sharedReport,
   submitReport,
 } from "./visits";
 
+const REPORT = {
+  sameAsAdvert: "yes" as const,
+  answers: [],
+  notes: { water: "", power: "", noise: "", road: "" },
+  doorOpenedBy: "nobody" as const,
+  leftEarly: false,
+};
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
 /** Pi's servers and chain, kept in memory, so the tests can see every payment and transfer. */
@@ -210,6 +220,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a visit from booking to payout"
     expect(await getVisit(renter, id)).toMatchObject({ status: "cancelled", refund: "completed", address: null });
     expect((await getVisit(viewer, id)).payout).toBeNull();
     expect(pi.sent).toHaveLength(1);
+  });
+
+  it("shares a report by link, without the address or names, until it is disputed", async () => {
+    const id = await paidVisit(renter);
+    await acceptVisit(viewer, id);
+    await expect(shareReport(renter, id)).rejects.toThrow("moved on");
+    await arrive(viewer, id);
+    await submitReport(viewer, id, REPORT);
+    await expect(shareReport(viewer, id)).rejects.toThrow("Only the person");
+    const token = await shareReport(renter, id);
+    const shared = await sharedReport(token);
+    expect(shared).toMatchObject({ viewer: null, report: { sameAsAdvert: REPORT.sameAsAdvert } });
+    expect(Object.keys(shared!).sort()).toEqual(["area", "checks", "date", "report", "slot", "viewer"]);
+    expect(await sharedReport(token.replace(id, id.replace(/^./, (c) => (c === "a" ? "b" : "a"))))).toBeNull();
+    expect(await sharedReport("nonsense")).toBeNull();
+    await disputeVisit(renter, id, "Wrong flat");
+    expect(await sharedReport(token)).toBeNull();
   });
 
   it("cleans up visits that never happened, and refunds only the paid ones", async () => {
