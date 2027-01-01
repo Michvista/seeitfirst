@@ -4,7 +4,7 @@ export const metadata: Metadata = { title: "Terms and safety" };
 
 export default function Terms() {
   return (
-    <main id="main" className="page prose">
+    <main id="main" className="prose">
       <h1>Terms and safety</h1>
       <p>Last changed 30 December 2026.</p>
 

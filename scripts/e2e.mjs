@@ -157,6 +157,7 @@ try {
   for (const path of ["/", "/book", "/visits", "/privacy", "/terms"]) {
     await amaka.goto(HOME + path);
     await slim(amaka, path);
+    await shot(amaka, `sif-page${path.replace("/", "-")}`);
   }
   step("strangers are refused, the daily job runs, and pages fit a 360px phone");
   assert.deepEqual(errors, []);

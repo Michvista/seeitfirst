@@ -26,6 +26,13 @@ What helps is a person who does not work for the agent, standing in the room now
 5. **Paid.** The viewer is paid for going, whatever they find, even if they leave early for safety.
    If nobody takes the visit, or the viewer never comes, the renter gets their Pi back.
 
+## How it looks
+
+Each part of a visit has its own room: a green hallway to book, a blue window for live checks, a red
+wall with the meter for the report. The rooms in `src/rooms` are our own 3D scenes. Type is Rethink
+Sans, with Permanent Marker for the numbers on paper, both under the SIL Open Font License or Apache
+License through Google Fonts.
+
 ## Design
 
 - **Visit rules in one table.** `src/lib/rules.ts` lists every move a visit can make, from which

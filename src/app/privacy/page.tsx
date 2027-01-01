@@ -4,7 +4,7 @@ export const metadata: Metadata = { title: "Privacy" };
 
 export default function Privacy() {
   return (
-    <main id="main" className="page prose">
+    <main id="main" className="prose">
       <h1>Privacy</h1>
       <p>Last changed 31 December 2026.</p>
 

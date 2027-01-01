@@ -1,85 +1,96 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Note } from "@/components/Brand";
 import { CHECK_MINUTES } from "@/lib/rules";
+import door from "@/rooms/door.jpg";
+import meter from "@/rooms/meter-12.jpg";
+import tap from "@/rooms/tap-47.jpg";
+import windowPicture from "@/rooms/window-83.jpg";
+
+const STEPS = [
+  {
+    picture: door,
+    alt: "An orange front door with a hand-painted TO LET board beside it",
+    title: "You book",
+    text: "Say where the flat is, pick a day, and list up to five things you need to know.",
+  },
+  {
+    picture: windowPicture,
+    alt: "A window with burglar bars, with 83 on paper on the sill",
+    title: "You watch it happen",
+    text: "A student near campus goes there. You say what to show, and each photo needs its own new number.",
+  },
+  {
+    picture: meter,
+    alt: "A prepaid meter on a wall, with 12 on paper beside it",
+    title: "You read the report",
+    text: "Your answers with photos, whether it matches the advert, and what they noticed about water, power, noise and the road.",
+  },
+];
 
 export default function Home() {
   return (
     <main id="main" className="home">
       <section className="hero">
         <div className="hero__words">
-          <h1 className="hero__title">
-            See the room <em>before</em> you pay for it.
-          </h1>
-          <p className="hero__lead">
-            Moving to Lagos for school? A student who lives near campus visits the flat for you, and
-            you ask for proof only someone standing in it could give.
+          <h1>A video can be copied. This can&rsquo;t.</h1>
+          <p>
+            Before you pay for a room in Lagos, a student who lives nearby goes to see it. We send them a number,
+            and they have {CHECK_MINUTES} minutes to photograph it beside what you ask.
           </p>
           <div className="hero__actions">
             <Link className="button button--go" href="/book">
-              Book a visit
+              Send someone to look
             </Link>
-            <Link className="button button--quiet" href="/visits">
-              Earn Pi doing visits
+            <Link className="hero__other" href="/visits">
+              Live near campus? Get paid to look
             </Link>
           </div>
         </div>
-        <Scene />
-      </section>
-
-      <section className="band band--why" aria-labelledby="why">
-        <h2 id="why">A video can be copied. This can&apos;t.</h2>
-        <div className="why">
-          <p>
-            Scammers send the same photos to everyone, show one room to ten people, and charge
-            &ldquo;inspection fees&rdquo; for flats that do not exist. A video proves nothing: it
-            could be from last year, or from another flat.
-          </p>
-          <p className="why__point">
-            So we pick a random number when you ask. Your viewer writes it on paper and photographs
-            it in the room, in {CHECK_MINUTES} minutes. Nobody can prepare that in advance.
-          </p>
+        <div className="hero__picture">
+          <Image
+            src={tap}
+            alt="A tap filling a red bucket in a kitchen, with the number 47 on paper taped to the wall"
+            fill
+            loading="eager"
+            fetchPriority="high"
+            sizes="(min-width: 60rem) 52vw, 100vw"
+          />
         </div>
       </section>
 
-      <section className="band" aria-labelledby="how">
-        <h2 id="how">How a visit works</h2>
-        <ol className="steps">
-          <li className="step">
-            <span className="step__number">1</span>
-            <h3>Book</h3>
-            <p>Say where the flat is, pick a day, and list up to five things you need to know.</p>
-          </li>
-          <li className="step">
-            <span className="step__number">2</span>
-            <h3>Watch it happen</h3>
-            <p>
-              A student near campus takes the visit. While they are there, you send live checks:
-              &ldquo;Show the tap running, with 47 on paper.&rdquo;
-            </p>
-          </li>
-          <li className="step">
-            <span className="step__number">3</span>
-            <h3>Read the report</h3>
-            <p>
-              Your five answers with photos, whether it matches the advert, and what they noticed
-              about water, power, noise and the road.
-            </p>
-          </li>
-        </ol>
+      <section className="why" aria-labelledby="why">
+        <h2 id="why">The photos look lovely. The flat may not exist.</h2>
+        <p>
+          Scammers send the same photos to everyone, show one room to ten people, and charge &ldquo;inspection
+          fees&rdquo; for flats that aren&rsquo;t there. A video could be from last year, or from another flat.
+          Nobody can prepare for a number we pick after you ask.
+        </p>
       </section>
 
-      <section className="band band--earn" aria-labelledby="earn">
+      <ol className="steps" aria-label="How a visit works">
+        {STEPS.map(({ picture, alt, title, text }) => (
+          <li key={title} className="step">
+            <div className="step__picture">
+              <Image src={picture} alt={alt} fill sizes="(min-width: 48rem) 33vw, 100vw" />
+            </div>
+            <h2>{title}</h2>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ol>
+
+      <section className="earn" aria-labelledby="earn">
         <div>
-          <h2 id="earn">Live near campus? Get paid to look.</h2>
+          <h2 id="earn">You live near campus. You get paid to look.</h2>
           <p>
-            Take visits near you in daylight, answer the renter&apos;s checks, and write what you
-            saw. You are paid for going, whatever you find.
+            Take visits near you in daylight, answer the renter&rsquo;s checks, and write what you saw. You are paid
+            for going, whatever you find.
           </p>
-          <Link className="button button--go" href="/visits">
+          <Link className="button" href="/visits">
             See open visits
           </Link>
         </div>
-        <ul className="promises">
+        <ul>
           <li>Daytime visits only, and you can bring a friend.</li>
           <li>Leave at any point and you are still paid.</li>
           <li>No photos of people, faces or documents.</li>
@@ -87,57 +98,17 @@ export default function Home() {
         </ul>
       </section>
 
-      <section className="band band--honest" aria-labelledby="honest">
-        <h2 id="honest">What a report can and cannot tell you</h2>
-        <div className="honest">
-          <p>
-            It tells you what a person saw in that flat on that day. It does not say a flat is
-            &ldquo;safe&rdquo; or a landlord is real: seeing a room does not prove who owns it.
-          </p>
-          <p>
-            We never touch rent, deposits or contracts. Pay those only once you are sure, and never
-            to someone who rushes you.
-          </p>
-        </div>
+      <section className="honest" aria-labelledby="honest">
+        <h2 id="honest">What a report can&rsquo;t tell you</h2>
+        <p>
+          It tells you what a person saw in that flat on that day. It does not say a flat is &ldquo;safe&rdquo; or a
+          landlord is real: seeing a room does not prove who owns it.
+        </p>
+        <p>
+          We never touch rent, deposits or contracts. Pay those only once you are sure, and never to someone who
+          rushes you.
+        </p>
       </section>
     </main>
-  );
-}
-
-/** A phone's view during a live check: the tap is running and the number is held up. */
-function Scene() {
-  return (
-    <figure className="scene" aria-label="A viewer answers a live check: the kitchen tap is running and they hold up the number 47 on paper.">
-      <div className="scene__phone">
-        <svg className="scene__room" viewBox="0 0 320 400" aria-hidden="true">
-          <rect width="320" height="400" fill="#e9e2d1" />
-          <rect y="270" width="320" height="130" fill="#d6ccb6" />
-          <rect x="0" y="262" width="320" height="14" fill="#bfb293" />
-          <g className="scene__window">
-            <rect x="170" y="40" width="120" height="140" rx="4" fill="#fffdf8" />
-            <rect x="178" y="48" width="104" height="124" fill="#9fb4ff" />
-            <circle cx="252" cy="80" r="14" fill="var(--note)" />
-            <path d="M178 150c20-18 40-18 60-4s34 10 44-2v28H178z" fill="#6f86f0" />
-            <path d="M230 48v124M178 110h104" stroke="#fffdf8" strokeWidth="6" />
-          </g>
-          <g className="scene__tap">
-            <rect x="40" y="250" width="110" height="20" rx="4" fill="#9a8f78" />
-            <path d="M80 250v-40h34v14" fill="none" stroke="#6d6553" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
-            <path className="scene__water" d="M114 232v30" stroke="#4a6cff" strokeWidth="6" strokeLinecap="round" />
-          </g>
-        </svg>
-        <span className="scene__brackets" aria-hidden="true" />
-        <span className="scene__live">
-          <span className="scene__dot" aria-hidden="true" /> Live check · 2:41
-        </span>
-        <span className="scene__hold">
-          <Note code="47" size="large" />
-        </span>
-      </div>
-      <figcaption className="scene__ask">
-        <span className="scene__from">Tolu asked</span>
-        Show the kitchen tap running
-      </figcaption>
-    </figure>
   );
 }

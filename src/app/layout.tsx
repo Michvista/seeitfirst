@@ -1,16 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono, Caveat } from "next/font/google";
+import { Permanent_Marker, Rethink_Sans } from "next/font/google";
 import Link from "next/link";
 import { Masthead } from "@/components/Masthead";
 import { SessionProvider } from "@/components/Session";
 import type { PiMode } from "@/lib/client/pi-sdk";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display" });
-const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
+const sans = Rethink_Sans({ subsets: ["latin"], variable: "--font-sans" });
 // The number written on paper in a live check.
-const hand = Caveat({ subsets: ["latin"], weight: "700", variable: "--font-hand" });
+const hand = Permanent_Marker({ subsets: ["latin"], weight: "400", variable: "--font-hand" });
 
 const description =
   "Before you pay for a room in another city, a student who lives nearby visits and shows it to you live.";
@@ -26,17 +24,14 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export const viewport: Viewport = { themeColor: "#f5f2ea" };
+export const viewport: Viewport = { themeColor: "#a9c0a3" };
 
 const mode: PiMode =
   process.env.PI_MODE === "live" || process.env.PI_MODE === "sandbox" ? process.env.PI_MODE : "practice";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${display.variable} ${sans.variable} ${mono.variable} ${hand.variable}`}
-    >
+    <html lang="en" className={`${sans.variable} ${hand.variable}`}>
       <body>
         <a className="skip-link" href="#main">
           Skip to main content

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Mark } from "./Brand";
 import { useSession } from "./Session";
 
 const MODE_LABEL = {
@@ -15,8 +14,7 @@ export function Masthead() {
   return (
     <header className="masthead">
       <Link className="masthead__brand" href="/">
-        <Mark />
-        <span>See It First</span>
+        See It First
       </Link>
       <span className="masthead__mode" title="Payments use Pi's test network. No real Pi moves.">
         {MODE_LABEL[mode]}

@@ -2,47 +2,57 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Room, type RoomKind } from "@/components/Room";
 import { STATUS_LABEL, when } from "@/lib/labels";
+import type { Status } from "@/lib/rules";
 import { ActionButton } from "./Busy";
 import { Renter } from "./Renter";
 import { Track } from "./Track";
 import { useVisit, type Act } from "./use-visit";
 import { Viewer } from "./Viewer";
 
+const ROOM: Partial<Record<Status, RoomKind>> = { at_flat: "window", report_ready: "meter", closed: "meter", disputed: "meter" };
+
 export function VisitRoom({ id }: { id: string }) {
   const { visit, error, refresh, act } = useVisit(id);
 
   if (!visit) {
-    return error ? (
-      <section className="panel">
-        <h1>{error}</h1>
-        <Link href="/visits">Back to your visits</Link>
-      </section>
-    ) : (
-      <p className="loading" role="status">Opening the visit…</p>
+    return (
+      <Room kind="door">
+        {error ? (
+          <section className="gate">
+            <h1>{error}</h1>
+            <Link href="/visits">Back to your visits</Link>
+          </section>
+        ) : (
+          <p className="loading" role="status">Opening the visit…</p>
+        )}
+      </Room>
     );
   }
 
   const Body = visit.role === "renter" ? Renter : Viewer;
   return (
-    <div className="room">
-      <header className="room__head">
-        <Link className="room__back" href="/visits">
-          Your visits
-        </Link>
-        <p className="room__status">{STATUS_LABEL[visit.status]}</p>
-        <h1>{visit.area}</h1>
-        <p className="room__when">{when(visit.date, visit.slot)}</p>
-        <Track status={visit.status} />
-      </header>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      <Body visit={visit} act={act} refresh={refresh} />
-      {visit.actions.includes("flag") && <Flag act={act} />}
-    </div>
+    <Room kind={ROOM[visit.status] ?? "door"}>
+      <div className="room">
+        <header className="room__head">
+          <Link className="room__back" href="/visits">
+            Your visits
+          </Link>
+          <p className="room__status">{STATUS_LABEL[visit.status]}</p>
+          <h1>{visit.area}</h1>
+          <p className="room__when">{when(visit.date, visit.slot)}</p>
+          <Track status={visit.status} />
+        </header>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <Body visit={visit} act={act} refresh={refresh} />
+        {visit.actions.includes("flag") && <Flag act={act} />}
+      </div>
+    </Room>
   );
 }
 
