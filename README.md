@@ -22,7 +22,8 @@ What helps is a person who does not work for the agent, standing in the room now
    minutes. A copied photo cannot have that number on it.
 4. **Report.** The viewer answers the five questions with photos, says whether the flat matches the
    advert, and notes water, power, noise and the road. The report says what was seen, never that a
-   place is "safe".
+   place is "safe". If other renters paid to see the same address in the last 60 days, it says how many, and
+   whether their viewers found it matched. One room shown to many people is how the scam usually works.
 5. **Paid.** The viewer is paid for going, whatever they find, even if they leave early for safety.
    If nobody takes the visit, or the viewer never comes, the renter gets their Pi back.
 
@@ -50,7 +51,8 @@ License through Google Fonts.
   Stuck payouts are retried when the visit is opened and by a daily job.
 - **Privacy.** Photos are re-encoded on the phone, which drops location data, stored privately and
   served through signed links that expire. Addresses are deleted when a visit ends, photos 14 days
-  later. We ask Pi for the username only.
+  later. A keyed hash of the address stays for up to 75 days, so that two bookings can be matched without
+  keeping the place itself. Only a renter who has paid is told, and only a count. We ask Pi for the username only.
 - **Practice mode** (`PI_MODE=practice`) stands in for Pi so the whole flow runs in any browser. It
   refuses to start in production.
 

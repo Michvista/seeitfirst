@@ -41,6 +41,9 @@ export type ReportRow = {
 
 export type PaymentState = "pending" | "approved" | "submitted" | "completed" | "cancelled" | "failed";
 
+/** Other people who booked a visit to the same address lately. */
+export type SameAddress = { renters: number; not_as_advertised: number; as_advertised: number };
+
 export type VisitView = {
   id: string;
   role: Role;
@@ -55,6 +58,7 @@ export type VisitView = {
   viewer: string | null;
   arrivedAt: string | null;
   advertPhotos: string[];
+  sameAddress: SameAddress | null;
   checks: {
     id: string;
     instruction: string;
@@ -93,6 +97,7 @@ export function buildView(input: {
   photoIds: Set<string>;
   report: ReportRow | null;
   payments: { direction: string; status: PaymentState }[];
+  sameAddress?: SameAddress | null;
   photoUrl: (id: string) => string;
   now: Date;
 }): VisitView {
@@ -118,6 +123,7 @@ export function buildView(input: {
     renter: visit.renter_name,
     viewer: visit.viewer_name,
     arrivedAt: visit.arrived_at?.toISOString() ?? null,
+    sameAddress: role === "renter" ? (input.sameAddress ?? null) : null,
     advertPhotos: seesAdvert ? input.advertPhotoIds.map((id) => photoUrl(id)) : [],
     checks: involved
       ? checks.map((c) => ({

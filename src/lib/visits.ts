@@ -1,4 +1,5 @@
 import "server-only";
+import { addressMark } from "./address";
 import type { User } from "./auth";
 import { newCheck, isLate } from "./checks";
 import { config } from "./config";
@@ -24,6 +25,7 @@ import {
   roleOf,
   type CheckRow,
   type PaymentState,
+  type SameAddress,
   type ReportRow,
   type VisitRow,
   type VisitSummary,
@@ -34,6 +36,8 @@ import {
 const SHAREABLE: Status[] = ["report_ready", "closed"];
 const BOOKING_DAYS = 14;
 const MAX_ANSWER_PHOTOS = 10;
+/** How far back we look for other visits to one address. */
+const ADDRESS_DAYS = 60;
 
 const visitColumns = () => sql`
   v.id, v.renter_id, v.viewer_id, r.username as renter_name, w.username as viewer_name, v.area,
@@ -87,11 +91,26 @@ export async function createVisit(user: User, input: NewVisitInput, now = new Da
     throw new AppError(400, "That time has already passed today. Pick a later time or another day.");
   }
   const [visit] = await sql<{ id: string }[]>`
-    insert into visits (renter_id, area, address, visit_date, slot, questions, price)
-    values (${user.id}, ${input.area}, ${input.address}, ${input.date}, ${input.slot},
+    insert into visits (renter_id, area, address, address_mark, visit_date, slot, questions, price)
+    values (${user.id}, ${input.area}, ${input.address}, ${addressMark(input.address, input.area)}, ${input.date}, ${input.slot},
       ${sql.json(input.questions)}, ${config().VISIT_PRICE})
     returning id`;
   return visit.id;
+}
+
+/**
+ * Other renters who paid for a visit to this address, and what their viewers reported. Only the person who
+ * paid for this visit is told, and only how many, so nobody can use it to look an address up or find a renter.
+ */
+async function sameAddress(visit: VisitRow): Promise<SameAddress | null> {
+  const [found] = await sql<SameAddress[]>`
+    select count(distinct o.renter_id)::int as renters,
+      count(distinct o.id) filter (where rep.same_as_advert = 'no')::int as not_as_advertised,
+      count(distinct o.id) filter (where rep.same_as_advert = 'yes')::int as as_advertised
+    from visits v join visits o on o.address_mark = v.address_mark and o.renter_id <> v.renter_id
+    left join reports rep on rep.visit_id = o.id and o.status in ('report_ready', 'closed')
+    where v.id = ${visit.id} and o.paid_at > now() - make_interval(days => ${ADDRESS_DAYS})`;
+  return found?.renters ? found : null;
 }
 
 export async function getVisit(user: Pick<User, "id">, id: string): Promise<VisitView> {
@@ -106,9 +125,11 @@ export async function getVisit(user: Pick<User, "id">, id: string): Promise<Visi
     sql<{ direction: string; status: PaymentState }[]>`
       select direction, status from payments where visit_id = ${id}`,
   ]);
+  const seesOthers = role === "renter" && !["posted", "cancelled"].includes(visit.status);
   return buildView({
     visit,
     userId: user.id,
+    sameAddress: seesOthers ? await sameAddress(visit) : null,
     checks,
     advertPhotoIds: photos.filter((p) => p.kind === "advert").map((p) => p.id),
     photoIds: new Set(photos.map((p) => p.id)),
@@ -330,6 +351,14 @@ export async function expireStale(): Promise<number> {
       on conflict do nothing`;
     return unpaid.count + refunded.count;
   });
+}
+
+/** The marks that match one address with another are kept 60 days after the visit was booked. */
+export async function purgeAddressMarks(): Promise<number> {
+  const cleared = await sql`
+    update visits set address_mark = null
+    where address_mark is not null and created_at < now() - make_interval(days => ${ADDRESS_DAYS + 14})`;
+  return cleared.count;
 }
 
 /** Photos are kept 14 days after a visit ends, then deleted. */

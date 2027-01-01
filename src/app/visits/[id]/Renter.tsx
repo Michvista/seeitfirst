@@ -6,13 +6,38 @@ import { useSession } from "@/components/Session";
 import { toJpeg } from "@/lib/client/photo";
 import { pi, when } from "@/lib/labels";
 import { MAX_ADVERT_PHOTOS, MAX_CHECKS } from "@/lib/rules";
-import type { VisitView } from "@/lib/view";
+import type { SameAddress, VisitView } from "@/lib/view";
 import { ActionButton } from "./Busy";
 import { CheckFeed } from "./CheckFeed";
 import { Report } from "./Report";
 import type { Act } from "./use-visit";
 
-export function Renter({ visit, act, refresh }: { visit: VisitView; act: Act; refresh: () => Promise<void> }) {
+export function Renter(props: { visit: VisitView; act: Act; refresh: () => Promise<void> }) {
+  return (
+    <>
+      {props.visit.sameAddress && <SameAddressNote {...props.visit.sameAddress} />}
+      <Steps {...props} />
+    </>
+  );
+}
+
+/** One room shown to many people is how this scam usually works, so say how many, and what was found. */
+function SameAddressNote({ renters, not_as_advertised: wrong, as_advertised: right }: SameAddress) {
+  const people = renters === 1 ? "1 other person" : `${renters} other people`;
+  return (
+    <section className={`panel same ${wrong ? "same--wrong" : ""}`}>
+      <h2>{people} booked a visit to this address</h2>
+      <p>
+        {wrong > 0 && `${wrong === 1 ? "One visit" : `${wrong} visits`} found it did not match the advert. `}
+        {right > 0 && `${right === 1 ? "One visit" : `${right} visits`} found it did match. `}
+        That was in the last 60 days. It can be a popular flat, or one room promised to many people. Don&apos;t pay to
+        &ldquo;hold&rdquo; it.
+      </p>
+    </section>
+  );
+}
+
+function Steps({ visit, act, refresh }: { visit: VisitView; act: Act; refresh: () => Promise<void> }) {
   switch (visit.status) {
     case "posted":
       return <PayStep visit={visit} act={act} refresh={refresh} />;

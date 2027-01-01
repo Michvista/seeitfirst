@@ -1,6 +1,6 @@
 import { config } from "@/lib/config";
 import { recoverFees, settle, unsettled } from "@/lib/payments";
-import { expireStale, purgeOldPhotos } from "@/lib/visits";
+import { expireStale, purgeAddressMarks, purgeOldPhotos } from "@/lib/visits";
 
 export const maxDuration = 300;
 
@@ -16,5 +16,6 @@ export async function GET(request: Request) {
   const settled = [];
   for (const id of await unsettled()) settled.push(await settle(id));
   const purged = await purgeOldPhotos();
-  return Response.json({ expired, settled, purged });
+  const marks = await purgeAddressMarks();
+  return Response.json({ expired, settled, purged, marks });
 }

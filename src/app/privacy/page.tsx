@@ -43,6 +43,10 @@ export default function Privacy() {
       <h2>How long we keep it</h2>
       <ul>
         <li>The exact address is deleted as soon as the visit ends.</li>
+        <li>
+          We keep a scrambled mark of the address for up to 75 days. It can&apos;t be read back. It lets us tell a renter
+          how many other people booked the same place, and never who.
+        </li>
         <li>Photos are deleted 14 days after the visit ends.</li>
         <li>Payment records are kept so we can fix payment problems.</li>
       </ul>

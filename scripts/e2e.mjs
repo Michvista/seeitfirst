@@ -39,21 +39,21 @@ try {
   };
   const [tolu, chidi, amaka] = await Promise.all(["Tolu", "Chidi", "Amaka"].map(person));
   const area = `Akoka ${Date.now()}`;
-  const book = async (place) => {
-    await tolu.goto(`${HOME}/book`);
-    await tolu.getByLabel("Area").fill(place);
-    await tolu.getByLabel("Exact address").fill("14 Example Street, Akoka");
-    await tolu.getByRole("button", { name: "Does water run from the taps?" }).click();
-    await tolu.getByRole("button", { name: "Is there a prepaid meter?" }).click();
-    await slim(tolu, "Booking");
-    await tolu.getByRole("button", { name: "Next: pay for the visit" }).click();
-    await tolu.waitForURL(/\/visits\/[0-9a-f-]{36}/);
-    return tolu.url();
+  const book = async (place, who = tolu) => {
+    await who.goto(`${HOME}/book`);
+    await who.getByLabel("Area").fill(place);
+    await who.getByLabel("Exact address").fill("14 Example Street, Akoka");
+    await who.getByRole("button", { name: "Does water run from the taps?" }).click();
+    await who.getByRole("button", { name: "Is there a prepaid meter?" }).click();
+    await slim(who, "Booking");
+    await who.getByRole("button", { name: "Next: pay for the visit" }).click();
+    await who.waitForURL(/\/visits\/[0-9a-f-]{36}/);
+    return who.url();
   };
-  const pay = async () => {
-    await tolu.getByRole("button", { name: "Pay 2", exact: false }).first().click();
-    await tolu.getByRole("dialog").getByRole("button", { name: /^Pay 2/ }).click();
-    await tolu.getByRole("heading", { name: "Waiting for a student" }).waitFor();
+  const pay = async (who = tolu) => {
+    await who.getByRole("button", { name: "Pay 2", exact: false }).first().click();
+    await who.getByRole("dialog").getByRole("button", { name: /^Pay 2/ }).click();
+    await who.getByRole("heading", { name: "Waiting for a student" }).waitFor();
   };
 
   const visit = await book(area);
@@ -148,6 +148,14 @@ try {
   await tolu.getByRole("button", { name: /^Cancel and get/ }).click();
   await tolu.getByText(/was sent back to your Pi wallet/).waitFor();
   step("cancelled, and the fee went back");
+
+  await book(`${area} C`, amaka);
+  assert.equal(await amaka.getByText("booked a visit to this address").count(), 0, "nothing is said before paying");
+  await pay(amaka);
+  await amaka.getByRole("heading", { name: "1 other person booked a visit to this address" }).waitFor();
+  await slim(amaka, "The same address note");
+  await shot(amaka, "sif-same");
+  step("a second renter is told that someone else booked this address");
 
   const outside = await browser.newPage();
   const id = visit.split("/").at(-1);

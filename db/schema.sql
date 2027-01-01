@@ -99,5 +99,9 @@ create table if not exists flags (
   created_at timestamptz not null default now()
 );
 
+-- A scrambled mark that matches two visits to one address. It outlives the address, for 60 days.
+alter table visits add column if not exists address_mark text;
+create index if not exists visits_address on visits (address_mark) where address_mark is not null;
+
 -- Only one worker may move an app payment forward at a time.
 alter table payments add column if not exists locked_until timestamptz;

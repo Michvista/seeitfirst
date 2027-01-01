@@ -19,6 +19,7 @@ import {
   expireStale,
   getVisit,
   listVisits,
+  purgeAddressMarks,
   reportNoShow,
   shareReport,
   sharedReport,
@@ -300,4 +301,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a visit from booking to payout"
     await expect(askCheck(renter, id, undefined)).rejects.toThrow("at the flat");
     await expect(addPhoto(other, id, "answer", JPEG)).rejects.toThrow("cannot add");
   });
+
+  it("tells a renter how many others booked the same address, however it was typed", async () => {
+    const first = await createVisit(other, { area: "Yaba", address: "No. 12 Example St, Flat 3", date: lagosDate(), slot: "afternoon", questions: ["Is there water?"] });
+    expect((await getVisit(other, first)).sameAddress).toBeNull();
+    const mine = await paidVisit(renter);
+    expect((await getVisit(renter, mine)).sameAddress).toBeNull();
+    await sql`update visits set status = 'paid', paid_at = now() where id = ${first}`;
+    expect((await getVisit(renter, mine)).sameAddress).toEqual({ renters: 1, not_as_advertised: 0, as_advertised: 0 });
+    await acceptVisit(viewer, first);
+    await arrive(viewer, first);
+    await submitReport(viewer, first, { ...REPORT, sameAsAdvert: "no" });
+    expect((await getVisit(renter, mine)).sameAddress).toMatchObject({ renters: 1, not_as_advertised: 1 });
+    expect((await getVisit(viewer, mine)).sameAddress).toBeNull();
+    // Nobody can look an address up for free: an unpaid visit is told nothing.
+    expect((await getVisit(renter, await newVisit(renter))).sameAddress).toBeNull();
+    // Once the viewer is paid the address is gone, and the mark still matches. After 75 days that goes too.
+    for (const payout of await unsettled()) await settle(payout);
+    expect((await sql`select address from visits where id = ${first}`)[0].address).toBeNull();
+    await sql`update visits set created_at = now() - interval '80 days' where id = ${first}`;
+    expect(await purgeAddressMarks()).toBe(1);
+    expect((await getVisit(renter, mine)).sameAddress).toBeNull();
+  });
+
 });

@@ -796,6 +796,7 @@ textarea {
 .panel--pay,
 .panel--check,
 .panel--earn,
+.same,
 .practice {
   --text-colour: var(--ink);
   --soft: #4b5560;
@@ -806,8 +807,11 @@ textarea {
   background: var(--paper);
   color: var(--ink);
 }
-:is(.panel--pay, .panel--check, .panel--earn, .practice) :focus-visible {
+:is(.panel--pay, .panel--check, .panel--earn, .same, .practice) :focus-visible {
   outline-color: var(--pen);
+}
+.same--wrong h2 {
+  color: var(--bad);
 }
 .panel--live .button,
 .panel--live input {
